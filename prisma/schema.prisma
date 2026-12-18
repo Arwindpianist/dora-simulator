@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum ActiveDay {
+  DAY_1
+  DAY_3
+  DAY_4
+}
+
+enum Pillar {
+  ICT_RISK_MANAGEMENT
+  INCIDENT_REPORTING
+  RESILIENCE_TESTING
+  THIRD_PARTY_RISK
+  INFORMATION_SHARING
+}
+
+enum ClassificationOutcome {
+  NON_MAJOR
+  BORDERLINE_REVIEW
+  MAJOR
+}
+
+model CohortSession {
+  id                       String               @id @default(cuid())
+  code                     String               @unique
+  name                     String
+  activeDay                ActiveDay            @default(DAY_1)
+  rtoRpoAdherencePct       Float                @default(0)
+  cleanRoomRestorePassPct  Float                @default(0)
+  notificationSlaHitPct    Float                @default(0)
+  roiCompletenessPct       Float                @default(0)
+  overdueHighRiskGaps      Int                  @default(0)
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+  pillarMappings           PillarMapping[]
+  incidents                IncidentSimulation[]
+  vendors                  VendorRecord[]
+}
+
+model PillarMapping {
+  id                 String         @id @default(cuid())
+  sessionId          String
+  session            CohortSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  pillar             Pillar
+  criticalFunction   String
+  accountableOwner   String
+  oversightCommittee String
+  existingPolicy     String
+  gapSeverity        Int
+  frameworkTags      String[]
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([sessionId])
+}
+
+model IncidentSimulation {
+  id              String                 @id @default(cuid())
+  sessionId       String
+  session         CohortSession          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  scenarioKey     String
+  scenarioTitle   String
+  injectNarrative String                 @db.Text
+  clientsAffected Int                    @default(1)
+  duration        Int                    @default(1)
+  geoSpread       Int                    @default(1)
+  dataLoss        Int                    @default(1)
+  criticality     Int                    @default(1)
+  economicImpact  Int                    @default(1)
+  outcome         ClassificationOutcome  @default(NON_MAJOR)
+  rationaleLog    Json                   @default("[]")
+  reportDrafts    Json                   @default("{}")
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([sessionId])
+}
+
+model VendorRecord {
+  id                  String        @id @default(cuid())
+  sessionId           String
+  session             CohortSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  contractId          String
+  vendorLegalName     String
+  isCriticalFunction  Boolean       @default(false)
+  hostingRegion       String
+  subProcessorCount   Int           @default(0)
+  auditRights         Boolean       @default(false)
+  exitAssistance      Boolean       @default(false)
+  incidentNotice      Boolean       @default(false)
+  exitPlanTested      Boolean       @default(false)
+  exitWindowDays      Int           @default(90)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([sessionId])
+  @@unique([sessionId, contractId])
+}
